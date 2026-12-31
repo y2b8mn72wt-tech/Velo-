@@ -90,6 +90,7 @@ body[data-p=parcours] main{padding-top:0}
 body[data-p=parcours] main{max-width:1240px;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:40px;align-items:start}body[data-p=parcours] .map:not(.full){position:sticky;top:20px;height:calc(100vh - 124px);margin:20px 0 0;border-radius:12px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .note+.top{margin-top:26px}.top+label{margin-top:22px}
+.menu .del{color:var(--road)}
 </style></head><body>
 <main id="app"><h1>Sorties vélo</h1><p>Si cette page ne change pas, tu es dans un aperçu de fichier qui bloque l’appli. Il faut ouvrir le site par son adresse web, dans Safari ou Chrome.</p></main>
 <nav class="tabs" aria-label="Navigation"><button data-go="seance"><svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>Séance</button><button data-go="parcours"><svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3.500 3.500 0 0 0 0-7H9a3.500 3.500 0 0 1 0-7h7"/></svg>Parcours</button><button data-go="plan"><svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M5 6h14v14H5zM5 10h14M9 3v4M15 3v4"/></svg>Plan</button><button data-go="profil"><svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.500 4-6.500 8-6.500s7 2 8 6.500"/></svg>Profil</button></nav>
@@ -476,7 +477,7 @@ ${op?`<div class="sb">${s.off?`<p>${esc(s.i)}</p>${offDet(s)}`:graph(s)+steps2(s
 ${cl?`<div class="note">${esc(cl.n)} tombe ${cl.d<w.s.find(q=>q.n=="Tennis").d?"la veille":"le lendemain"} du tennis, alors que ton plan demande 48 h d’écart. <button class="lnk" data-a="clash">Passer au ${JL[w.s.find(q=>q.n=="Tennis").d-2]} sur tout le plan</button></div>`:""}
 <div class="sesl">${w.s.map(ses).join("")}</div>
 <p class="small mt">Jambes lourdes, mauvais sommeil ou FC de repos plus haute de 7 à 8 bpm : remplace la séance dure par du facile. Douleur dans la poitrine, malaise ou essoufflement anormal : arrête et consulte.</p>
-<div class="menu"><button data-a="ics">Ajouter à mon calendrier</button><button data-a="shp">Envoyer à un ami</button><button data-a="new">Créer un autre plan</button></div>`}
+<div class="menu"><button data-a="ics">Ajouter à mon calendrier</button><button data-a="shp">Envoyer à un ami</button><button data-a="new">Créer un autre plan</button><button class="del" data-a="delp">Supprimer ce plan</button></div>`}
 function vForm(){if(!S.prof.ok)return`<header class="top"><h1>Tes zones cardiaques</h1><p>Le plan est écrit en zones Z1 à Z5. Commence par les tiennes.</p></header>${zForm()}${fold("rx","J’ai reçu un plan","",pasteBox())}`;
  F=F||{g:"vo2",c:56,t:60,n:12,days:[2,4,5,6],lg:5,max:150,start:nextMon()};const f=F,g=G[f.g],j=judge(f);
  return`<header class="top"><h1>Nouveau plan</h1></header>
@@ -524,6 +525,7 @@ const A={
  place(){sel.pe=!sel.pe;render();if(sel.pe)$("pq").focus()},
  gps(){if(!navigator.geolocation)return toast("Position indisponible sur ce navigateur.");toast("Recherche de ta position…");navigator.geolocation.getCurrentPosition(p=>setPlace({n:"Ma position",lat:+p.coords.latitude.toFixed(4),lon:+p.coords.longitude.toFixed(4)}),()=>toast("Position refusée ou introuvable. Cherche ta commune à la place."),{timeout:12000,maximumAge:3e5})},
  gpx(){const[n,x]=gpx(cur);give(n,"application/gpx+xml",x)},ics(){give("plan-velo.ics","text/calendar",ics())},
+ delp(){const n=Object.keys(S.done).length;if(!confirm("Supprimer ce plan"+(n?" et ses "+n+" séance"+s_(n)+" cochée"+s_(n):"")+" ? Tes zones et tes parcours sont conservés."))return;S.plan=null;S.done={};edit=false;F=null;sel.wk=sel.det=sel.t=null;sel.all=false;save();render();scrollTo(0,0);if(saveOk)toast("Plan supprimé.")},
  new(){edit=true;F=null;render();scrollTo(0,0)},cancel(){edit=false;render()},
  build(){const d=wd(F.start);if(d)F.start=addD(F.start,-d);S.plan=build(F);S.done={};edit=false;sel.wk=sel.det=sel.t=null;save();render();scrollTo(0,0);if(saveOk)toast("Plan créé et enregistré.")},
  pdf(){const s=F?.start||nextMon();S.plan=pdfPlan(addD(s,-wd(s)));S.done={};edit=false;sel.wk=sel.det=sel.t=null;save();render();scrollTo(0,0)},
