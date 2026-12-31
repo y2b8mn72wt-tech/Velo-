@@ -91,6 +91,7 @@ body[data-p=parcours] main{max-width:1240px;display:grid;grid-template-columns:m
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .note+.top{margin-top:26px}.top+label{margin-top:22px}
 .menu .del{color:var(--road)}
+.gh{display:flex;gap:8px;align-items:baseline;margin-top:22px}.gh span{color:var(--mut);font-size:14px}.res b{font-weight:500}
 </style></head><body>
 <main id="app"><h1>Sorties vélo</h1><p>Si cette page ne change pas, tu es dans un aperçu de fichier qui bloque l’appli. Il faut ouvrir le site par son adresse web, dans Safari ou Chrome.</p></main>
 <nav class="tabs" aria-label="Navigation"><button data-go="seance"><svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>Séance</button><button data-go="parcours"><svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3.500 3.500 0 0 0 0-7H9a3.500 3.500 0 0 1 0-7h7"/></svg>Parcours</button><button data-go="plan"><svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M5 6h14v14H5zM5 10h14M9 3v4M15 3v4"/></svg>Plan</button><button data-go="profil"><svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.500 4-6.500 8-6.500s7 2 8 6.500"/></svg>Profil</button></nav>
@@ -114,7 +115,7 @@ const dj=s=>{const d=dte(s);return JL[wd(s)]+" "+d.getDate()+(d.getDate()==1?"er
 const today=()=>iso(new Date());
 
 /* ---------- état enregistré sur l'appareil ---------- */
-const S0={place:{n:"Lorient",lat:47.748,lon:-3.366},prof:{fcm:"",fcr:"",fcs:"",m:"max",z:[137,154,167,180],ok:false,spd:29,kg:""},plan:null,done:{},rts:[],trs:[],names:{},lay:"ign",geo:{},poi:{}};
+const S0={place:{n:"Lorient",lat:47.748,lon:-3.366},prof:{fcm:"",fcr:"",fcs:"",m:"max",z:[137,154,167,180],ok:false,spd:29,kg:""},plan:null,done:{},rts:[],trs:[],names:{},lay:"ign",geo:{},poi:{},loc:{}};
 let S=JSON.parse(JSON.stringify(S0));
 try{const x=JSON.parse(localStorage.getItem("velo2")||"null");if(x)S={...S,...x,prof:{...S.prof,...x.prof}}}catch(e){}
 let saveOk=true;
@@ -183,7 +184,7 @@ function evalD(r,t){const K=KIND[t.k],base=+S.prof.spd||29;
   const P=powerFor(t.spd||base*K.f),g0=km/base*60,A=wAt(.25,g0),Z=wAt(.75,g0),min=ride(r,0,half0,P,A)+(cut?ride(r,0,half0,P,Z,1):ride(r,half0,N-1,P,Z)),spd=km/min*60,h1=half(r,0,half0,A.deg),h2=cut?half(r,0,half0,(Z.deg+180)%360):half(r,half0,N,Z.deg);
   const climbs=cut?r.climbs.filter(c=>c.j<=half0):r.climbs,tgt=t.km?t.km/spd*60:t.dur;
   const q=(A.v*h1.c-Z.v*h2.c)/2;let s=100-Math.abs(min-tgt)*.4-Math.abs(dpk-K.dpk)*2.5+Math.min(climbs.length,3)*K.cb+q*(.4+K.ws*.6)*.8-(cut?6:0);
-  const far=dist0(r);s-=Math.min(70,Math.max(0,far-4)*2);
+  const far=dist0(r);s-=Math.min(60,Math.max(0,far-5));
   return{r,P,cut:cut?half0:0,km,up,min,spd,climbs,h1,h2,A,Z,q,s,far,tgt}};
  const full=one(0);let o=full;const goal=t.km||t.dur/60*full.spd;
  if(full.min>full.tgt*1.18){const c=one(Math.round(goal*5));if(c.cut<r.R.length*.5&&c.s>full.s)o=c}
@@ -192,8 +193,11 @@ function evalD(r,t){const K=KIND[t.k],base=+S.prof.spd||29;
  if(K.cb>1&&o.climbs.length)w.push(o.climbs.length+" montée"+s_(o.climbs.length)+" pour les efforts");
  if(Math.max(o.A.v,o.Z.v)>=8)w.push(o.q>3?"vent de face à l’aller, dans le dos au retour"+(r.inv&&o.cut?" grâce au sens inversé":""):o.q<-3?"vent contraire au retour":"vent sans effet net");
  o.why=w.join(", ");return o}
-const dCache={};function dist0(r){const k=r.id+S.place.lat+","+S.place.lon;if(k in dCache)return dCache[k];let m=1e9;const p=[S.place.lat,S.place.lon];for(let i=0;i<r.R.length;i+=4)m=Math.min(m,hav(p,r.R[i]));return dCache[k]=m}
-const ranked=t=>routes.map(r=>evalR(r,t)).sort((a,b)=>b.s-a.s);
+// distance entre le lieu de départ choisi et le départ du parcours
+const dist0=r=>hav([S.place.lat,S.place.lon],r.inv?r.R[r.R.length-1]:r.R[0]);
+const RAY=15;
+function around(){const D=routes.map(dist0),m=Math.min(...D),lim=m<=RAY?RAY:m+10,L=routes.filter((r,i)=>D[i]<=lim);return{m,L,rest:routes.length-L.length}}
+const ranked=t=>(sel.far?routes:around().L).map(r=>evalR(r,t)).sort((a,b)=>b.s-a.s);
 
 function nutri(t,o){const K=KIND[t.k],T=o.A.t??15,h=o.min/60,ml=(T>=28?850:T>=22?700:T>=10?550:450)*h,bot=Math.max(1,Math.ceil(ml/750-.15));
  if(o.min<75||!K.cg)return{bot,bars:o.min>=60?1:0,gels:0,g:0,en:0,n:"À cette durée et à cette intensité, l’eau suffit. Garde une barre en secours."};
@@ -215,7 +219,7 @@ let wLast=Date.now();async function loadW(){const k=++wtok;wLast=Date.now();FC=n
   wst="ok";S.wman=null;if(!HK().includes(sel.day))sel.day=HK()[0];pickSlot(true)}
  catch(e){if(k!=wtok)return;FC=null;wst="err";if(!S.wman)S.wman={v:15,deg:225,t:15,g:0,p:0}}render()}
 function pickSlot(roll){const t=curT();let b=bestSlot(sel.day,t.dur);if(b==null&&roll&&sel.day==today()){const n=addD(sel.day,1);if(HK().includes(n)){sel.day=n;b=bestSlot(n,curT().dur)}}if(b!=null)sel.hr=b;return b!=null}
-async function geo(q){const j=await getJ("https://geocoding-api.open-meteo.com/v1/search?count=6&language=fr&format=json&name="+encodeURIComponent(q));return j.results||[]}
+async function geo(q){const j=await getJ("https://geocoding-api.open-meteo.com/v1/search?count=6&language=fr&format=json&name="+encodeURIComponent(q));if(j.results?.length)return j.results;const k=await getJ("https://data.geopf.fr/geocodage/search?type=municipality&limit=6&q="+encodeURIComponent(q));return(k.features||[]).map(f=>({name:f.properties.city||f.properties.name,latitude:f.geometry.coordinates[1],longitude:f.geometry.coordinates[0],admin2:(f.properties.context||"").split(",")[1]?.trim(),country:"France"}))}
 
 /* ---------- plan ---------- */
 const VO=[["5 × 3 min",5,3,3,5],["6 × 3 min",6,3,3,5],["5 × 4 min",5,4,4,5],["4 × 8 min",4,8,3,4],["6 × 4 min",6,4,4,5],["4 × 5 min",4,5,5,5],["5 × 5 min",5,5,5,5],["4 × 6 min",4,6,6,5]];
@@ -307,6 +311,14 @@ async function loadPoi(r){const st=Math.ceil(r.R.length/90),P=r.R.filter((_,i)=>
 function poiOf(o,k){const L=S.poi[o.r.id]?.l;if(!L)return[];const n=o.cut?o.cut+1:o.r.R.length,out=[];for(const p of L){if(p[0]!=k)continue;let m=1e9,b=0;for(let i=0;i<n;i+=1){const d=hav([p[1],p[2]],o.r.R[i]);if(d<m){m=d;b=i}}if(m<.4)out.push({km:b/10,i:b,d:m,la:p[1],lo:p[2],n:p[3],ce:p[4]})}return out.sort((a,b)=>a.km-b.km||a.d-b.d).filter((x,i,A)=>!i||x.km-A[i-1].km>.25||x.n!=A[i-1].n)}
 function poiV(o){const has=S.poi[o.r.id];if(!has)return`<p class="sub">Points d’eau, boulangeries et magasins de vélo à moins de 250 m du tracé.</p><button class="btn mt" data-a="poi" ${sel.pl?"disabled":""}>${sel.pl?"Recherche…":"Chercher sur ce parcours"}</button>`;
  const k=sel.poi||"eau",L=poiOf(o,k);return`<div class="row">${Object.keys(PT).map(x=>`<button class="btn ${x==k?"on":""}" data-poi="${x}" aria-pressed="${x==k}">${PT[x].n} (${poiOf(o,x).length})</button>`).join("")}</div>${L.length?`<ul class="poi">${L.map(p=>`<li><b>Km ${nb(p.km,0)}</b><span>${esc(p.n)}${p.ce?", il y a souvent un robinet":""}</span><span>${p.d<.05?"sur le tracé":Math.round(p.d*100)*10+" m"}</span></li>`).join("")}</ul>`:`<p class="sub" style="margin-top:12px">Rien de référencé sur ce parcours.</p>`}<p class="small">Données OpenStreetMap, parfois incomplètes. Visibles en points bleus sur la carte.</p>`}
+
+/* ---------- départ des parcours ---------- */
+async function cityAt(la,lo){const j=await getJ(`https://data.geopf.fr/geocodage/reverse?lon=${lo.toFixed(5)}&lat=${la.toFixed(5)}&limit=1`);return j.features?.[0]?.properties?.city||null}
+function groups(){const L=[];for(const r of routes){const p=r.R[0];let g=L.find(g=>hav(g.p,p)<8);if(!g)L.push(g={p,L:[]});g.L.push(r)}
+ for(const g of L){g.n=hav(g.p,[47.748,-3.366])<5?"Lorient":g.L.map(r=>S.loc[r.id]).find(Boolean)||null;if(!g.n){const t=TOWNS.find(t=>hav(g.p,[t[1],t[2]])<3);if(t)g.n=t[0]}g.d=hav([S.place.lat,S.place.lon],g.p)}return L.sort((a,b)=>a.d-b.d)}
+const gName=g=>`<b data-gl="${g.L[0].id}">${esc(g.n||"Départ près de "+g.L[0].name)}</b>`;
+const NS=new Set();let nsQ=Promise.resolve();const nameStarts=()=>nsQ=nsQ.then(nameRun,nameRun);async function nameRun(){let ch=false;for(const g of groups()){const r=g.L[0];if(g.n||NS.has(r.id))continue;NS.add(r.id);try{const n=await cityAt(...g.p);if(n){S.loc[r.id]=n;ch=true;document.querySelectorAll(`[data-gl="${r.id}"]`).forEach(e=>e.textContent=n)}}catch(e){NS.delete(r.id);break}}if(ch)save()}
+let NP=null;async function afterAdd(id){await nameStarts();const r=routes.find(r=>r.id==id);if(!r||dist0(r)<=RAY)return;const g=groups().find(g=>g.L.includes(r));NP={n:g.n||r.name,lat:r.R[0][0],lon:r.R[0][1]};if(page()=="profil"){const y=scrollY;render();scrollTo(0,y)}}
 
 /* ---------- plan : déplacer, alléger, partager ---------- */
 const EX={"Course facile et renforcement":1,"Renforcement, gainage, mobilité":1},EXL=[["Squat isométrique contre un mur","4 × 30 à 45 s","Genoux à 60-90 degrés, sans douleur"],["Descente de marche","3 × 10","Lente et contrôlée, 3 s"],["Pont fessier sur une jambe","3 × 12","Fessiers et ischios"],["Abduction de hanche, élastique","3 × 15","Stabilité du genou"],["Montées sur pointes","3 × 15","Descente lente"],["Gainage latéral","3 × 30 s","Chaque côté"]];
@@ -408,7 +420,7 @@ const go=h=>{if(location.hash=="#"+h)render();else location.hash=h;window.scroll
 const dayName=(d,s)=>d==today()?s?"Auj.":"Aujourd’hui":d==addD(today(),1)&&!s?"Demain":s?JO[wd(d)]:dj(d);
 function warn(min){const a=wAt(.25,min),z=wAt(.75,min),g=Math.max(a.g,z.g),L=[];if(g>=60)L.push(`Rafales à ${Math.round(g)} km/h : home trainer conseillé.`);else if(g>=45)L.push(`Rafales à ${Math.round(g)} km/h : prudence, surtout sur la côte.`);if(Math.max(a.p,z.p)>=60)L.push("Pluie probable : veste et garde-boue, ou home trainer.");if(Math.min(a.t,z.t)<=2)L.push("Risque de verglas : attends que la route dégèle.");
  const su=SUN[sel.day];if(su&&!S.wman&&(sel.hr<su[0]-.4||sel.hr+min/60>su[1]+.4))L.push(`Une partie de la sortie se fait de nuit (soleil de ${fmt(su[0]*60)} à ${fmt(su[1]*60)}) : éclairage obligatoire.`);return L.length?`<div class="note">${L.join(" ")}</div>`:""}
-function placeBox(){return`<form class="place" id="pf"><input id="pq" value="${esc(S.place.n)}" aria-label="Lieu de départ" autocomplete="off" enterkeyhint="search"><button class="btn">Chercher</button><button type="button" class="btn sq" data-a="gps" aria-label="Utiliser ma position">${ic("pin")}</button></form><div class="res" id="pr0"></div>`}
+function placeBox(){return`<form class="place" id="pf"><input id="pq" value="${esc(S.place.n)}" aria-label="Lieu de départ" autocomplete="off" enterkeyhint="search"><button class="btn">Chercher</button><button type="button" class="btn sq" data-a="gps" aria-label="Utiliser ma position">${ic("pin")}</button></form><div class="res" id="pr0"></div>${groups().length>1?`<div class="res"><p class="small mt">Départs de tes parcours</p>${groups().map((g,i)=>`<button type="button" data-gr="${i}"><span>${gName(g)} <small>${g.L.length} parcours${g.d>1?", à "+nb(g.d,0)+" km":""}</small></span></button>`).join("")}</div>`:""}`}
 
 /* ---------- pages ---------- */
 const OP=new Set();
@@ -420,7 +432,7 @@ function wxLine(min){const a=wAt(.25,min),z=wAt(.75,min),i=Math.round(a.deg/45)%
 function wear(min){const L=[.05,.5,.95].map(f=>wAt(f,min)),T=Math.min(...L.map(x=>x.a??x.t)),R=Math.max(...L.map(x=>x.p)),o=[];
  if(T>=23)o.push("maillot et cuissard courts","crème solaire");else if(T>=18)o.push("maillot et cuissard courts","gilet léger pour les descentes");else if(T>=13)o.push("maillot court et manchettes","cuissard court et genouillères","gilet coupe-vent");else if(T>=8)o.push("maillot à manches longues","cuissard et jambières","gilet coupe-vent","gants fins");else if(T>=3)o.push("sous-couche et veste thermique","collant long","gants chauds","couvre-chaussures","sous-casque");else o.push("sous-couche chaude et veste d’hiver","collant épais","gants d’hiver","couvre-chaussures","bonnet sous le casque");
  if(R>=40)o.push("veste de pluie");const su=SUN[sel.day];if(su&&(sel.hr<su[0]+.3||sel.hr+min/60>su[1]-.3))o.push("éclairage avant et arrière");return o}
-function resBar(t){const L=ranked(t);if(!L.length)return"";const o=L.find(x=>x.r.id==sel.rid)||L[0];return`<button class="resb" data-go="parcours">${mini(o.r)}<span><b>${esc(o.r.name)}</b><small>${nb(o.km,0)} km${o.cut?" en aller-retour":""}, ${Math.round(o.up)} m D+, ${fmt(o.min)}</small></span><em>Voir</em></button>`}
+function resBar(t){const L=ranked(t);if(!L.length)return"";const ar=around();if(ar.m>80&&!sel.far)return`<button class="resb" data-a="addg"><span style="padding-left:4px"><b>Aucun parcours près de ${esc(S.place.n)}</b><small>Le plus proche part à ${nb(ar.m,0)} km</small></span><em>Ajouter</em></button>`;const o=L.find(x=>x.r.id==sel.rid)||L[0];return`<button class="resb" data-go="parcours">${mini(o.r)}<span><b>${esc(o.r.name)}</b><small>${nb(o.km,0)} km${o.cut?" en aller-retour":""}, ${Math.round(o.up)} m D+, ${fmt(o.min)}${o.far>RAY?", départ à "+nb(o.far,0)+" km":""}</small></span><em>Voir</em></button>`}
 
 function vSeance(){const t=curT(),p=planAt(sel.day),ps=p?.s,own=sel.t==null&&ps&&!ps.off,bd=S.wman?null:bestDay(t.dur),A2=TR();
  const ds=wst=="ok"?HK():Array.from({length:7},(_,i)=>addD(today(),i));
@@ -443,9 +455,9 @@ function manual(){const w=S.wman||wAt(.25,120),i=Math.round(w.deg/45)%8;return`<
 
 let cur=null;
 function vParcours(){const t=curT(),L=ranked(t);if(!L.length)return`<header class="top"><h1>Aucun parcours</h1><p>Ajoute un fichier GPX dans Profil.</p></header>`;
- const k=Math.max(0,L.findIndex(o=>o.r.id==sel.rid)),o=cur=L[k],r=o.r,n=nutri(t,o),near=Math.min(...L.map(x=>x.far)),tab=sel.tab||0,N=[];
+ const k=Math.max(0,L.findIndex(o=>o.r.id==sel.rid)),o=cur=L[k],r=o.r,n=nutri(t,o),ar=around(),tab=sel.tab||0,N=[];
  if(sel.cl!=null&&!o.climbs[sel.cl])sel.cl=null;
- if(near>20)N.push(`Aucun parcours enregistré ne passe à moins de ${Math.round(near)} km de ${esc(S.place.n)}. Ajoute un GPX de ce coin dans Profil.`);else if(o.far>4)N.push(`Ce parcours passe à ${Math.round(o.far)} km de ${esc(S.place.n)}.`);
+ if(ar.m>RAY)N.push(`Aucun parcours ne part de ${esc(S.place.n)}. ${ar.L.length>1?"Voici les plus proches":"Voici le plus proche"}, à ${nb(ar.m,0)} km. <button class="lnk" data-a="addg">Ajouter un GPX</button>`);else if(o.far>5)N.push(`Départ à ${nb(o.far,0)} km de ${esc(S.place.n)}.`);
  if(o.cut)N.push(`Version aller-retour : la boucle complète (${nb(r.km,0)} km) est trop longue pour cette séance. Demi-tour au km ${nb(o.cut/10)}.`);else if(o.min>o.tgt*1.25)N.push("Plus long que la séance prévue.");else if(o.min<o.tgt*.75)N.push(`Trop court pour cette séance : ajoute environ ${fmt(o.tgt-o.min)}.`);
  if(r.inv)N.push("Sens inversé : en ville, vérifie les sens uniques.");
  const T=[()=>`${prof(o)}<p class="read" id="pr"><span>Glisse le doigt sur le profil pour lire un point.</span></p>${legend}
@@ -454,7 +466,7 @@ function vParcours(){const t=curT(),L=ranked(t);if(!L.length)return`<header clas
 <h2>Tenue</h2><p>${cap(wear(o.min).join(", "))}.</p><p class="small">Repère pour ${wxLine(o.min).split(",")[0]}, à adapter à ton ressenti.</p>
 <h2>Eau et ravitaillement</h2>${poiV(o)}
 <h2>Séance</h2><p><b>${esc(t.n)}</b>, ${fmt(t.dur)}</p>${graph(t)}${steps2(t)}`,
- ()=>L.map((x,i)=>i==k?"":`<button class="alt" data-pick="${x.r.id}">${mini(x.r)}<div><b>${esc(x.r.name)}</b><span>${nb(x.km,0)} km${x.cut?" en aller-retour":""}, ${Math.round(x.up)} m D+, ${fmt(x.min)}</span><span>${cap(x.why)}</span></div></button>`).join("")];
+ ()=>(L.length<2?`<p class="sub">Aucun autre parcours au départ de ${esc(S.place.n)}.</p>`:"")+L.map((x,i)=>i==k?"":`<button class="alt" data-pick="${x.r.id}">${mini(x.r)}<div><b>${esc(x.r.name)}</b><span>${nb(x.km,0)} km${x.cut?" en aller-retour":""}, ${Math.round(x.up)} m D+, ${fmt(x.min)}</span><span>${x.far>RAY?`Départ à ${nb(x.far,0)} km. `:""}${cap(x.why)}</span></div></button>`).join("")+(ar.rest?`<button class="lnk mt" data-a="far">${sel.far?"Masquer les parcours éloignés":`Voir aussi ${ar.rest} parcours plus éloigné${s_(ar.rest)}`}</button>`:"")];
  return`<div class="map" id="map"></div><div class="pb">
 <header class="top"><p>${k==0?"Meilleur choix":"Choix n° "+(k+1)} pour ${esc(lf(t.n))}</p><h1>${esc(r.name)}</h1></header>
 <div class="stats"><div><b>${nb(o.km,0)}</b><span>km</span></div><div><b>${Math.round(o.up)}</b><span>m D+</span></div><div><b>${fmt(o.min)}</b><span>à ${nb(o.spd,0)} km/h</span></div><div><b>${o.climbs.length}</b><span>montée${s_(o.climbs.length)}</span></div></div>
@@ -498,7 +510,7 @@ ${p.m=="man"?"":`<div class="fld mt">${p.m=="max"||p.m=="res"?`<div><label for="
 function vProfil(){const p=S.prof;return`<header class="top"><h1>Profil</h1></header>
 ${fold("zo","Zones cardiaques",p.ok?p.z.join(" / "):"à renseigner",zForm())}
 ${fold("vi","Vitesse et poids",nb(+p.spd||29)+" km/h"+(p.kg?", "+nb(+p.kg)+" kg":""),`<div class="fld"><div><label for="sp">Vitesse moyenne (km/h)</label><input id="sp" data-p="spd" type="number" inputmode="decimal" step="any" value="${p.spd}"></div><div><label for="kg">Poids (kg)</label><input id="kg" data-p="kg" type="number" inputmode="decimal" step="any" value="${p.kg}" placeholder="73"></div></div><p class="small mt">Ta vitesse habituelle sur une sortie vallonnée. Les deux servent à estimer la durée des parcours et des montées.</p>`)}
-${fold("pa","Parcours",routes.length+"",`<label for="gf">Ajouter des fichiers GPX</label><input id="gf" type="file" multiple><div class="rows">${routes.map(r=>`<div><span><b>${esc(r.name)}</b><small>${nb(r.km)} km, ${Math.round(r.up)} m D+</small></span><button class="lnk" data-ren="${r.id}">Renommer</button>${r.custom?`<button class="lnk" data-del="${r.id}">Retirer</button>`:""}</div>`).join("")}</div>`)}
+${fold("pa","Parcours",routes.length+"",`<label for="gf">Ajouter des fichiers GPX</label><input id="gf" type="file" multiple>${NP?`<div class="note">Ce parcours part de <b>${esc(NP.n)}</b>, loin de ${esc(S.place.n)}. Il sera proposé quand tu pars de là-bas.<div class="row mt"><button class="btn on" data-a="npok">Partir de ${esc(NP.n)}</button><button class="btn" data-a="npno">Garder ${esc(S.place.n)}</button></div></div>`:""}${groups().map(g=>`<p class="gh">${gName(g)} <span>${g.d>1?"à "+nb(g.d,0)+" km":""}</span></p><div class="rows">${g.L.map(r=>`<div><span><b>${esc(r.name)}</b><small>${nb(r.km)} km, ${Math.round(r.up)} m D+</small></span><button class="lnk" data-ren="${r.id}">Renommer</button>${r.custom?`<button class="lnk" data-del="${r.id}">Retirer</button>`:""}</div>`).join("")}</div>`).join("")}`)}
 ${fold("se","Mes séances",S.trs.length?S.trs.length+"":"aucune",`${S.trs.length?`<div class="rows">${S.trs.map((x,i)=>`<div><span><b>${esc(x.n)}</b><small>${fmt(x.dur)}</small></span><button class="lnk" data-delt="${i}">Retirer</button></div>`).join("")}</div>`:""}<div class="fld mt"><div class="w"><label for="a_n">Nom</label><input id="a_n" placeholder="Côtes du mardi"></div><div><label for="a_k">Type</label><select id="a_k"><option value="z2">Endurance Z2</option><option value="t">Tempo Z3</option><option value="s">Seuil Z4</option><option value="v">VO2 max Z5</option></select></div><div><label for="a_d">Durée totale (min)</label><input id="a_d" type="number" inputmode="numeric" value="90"></div><div><label for="a_r">Répétitions</label><input id="a_r" type="number" inputmode="numeric" value="5"></div><div><label for="a_m">Effort (min)</label><input id="a_m" type="number" inputmode="decimal" step="any" value="4"></div><div><label for="a_p">Récupération (min)</label><input id="a_p" type="number" inputmode="decimal" step="any" value="4"></div></div><button class="cta mt" data-a="addt">Ajouter la séance</button>`)}
 ${fold("sa","Sauvegarde","",`<p class="sub">Tout est gardé sur cet appareil. Safari peut effacer ces données après une semaine sans visite : ajoute le site à l’écran d’accueil ou garde une copie.</p><div class="row"><button class="btn" data-a="exp">Exporter</button><button class="btn" data-a="imp">Importer</button><input id="bk" type="file" hidden></div>${IMP?`<div class="note"><b>Que veux-tu importer ?</b><div class="row mt"><button class="btn on" data-a="imA">Ajouter ses parcours et séances</button><button class="btn" data-a="imR">Tout remplacer</button><button class="btn" data-a="imN">Annuler</button></div><p class="small mt">Ajouter garde tes zones et ton plan. Tout remplacer sert à retrouver tes données sur un autre appareil.</p></div>`:""}`)}
 <p class="small mt">Météo <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Cartes IGN, CyclOSM et OpenStreetMap.</p>`}
@@ -506,9 +518,9 @@ ${fold("sa","Sauvegarde","",`<p class="sub">Tout est gardé sur cet appareil. Sa
 /* ---------- rendu et actions ---------- */
 const typo=r=>{const w=document.createTreeWalker(r,4);while(w.nextNode()){const n=w.currentNode,v=n.nodeValue,x=v.replace(/ ([:?!;%×])/g,"\u00a0$1").replace(/(\d) (?=(km|min|m|g|h|ml|bpm|W|semaines)\b)/g,"$1\u00a0");if(x!=v)n.nodeValue=x}};
 const V={seance:vSeance,parcours:vParcours,plan:vPlan,profil:vProfil},page=()=>{const h=location.hash.slice(1);return V[h]?h:"seance"};
-function render(){const p=page();document.body.style.overflow="";document.body.dataset.p=p;MAP=null;$("app").innerHTML=V[p]();typo($("app"));document.querySelectorAll(".tabs button").forEach(b=>{const o=b.dataset.go==p;b.classList.toggle("on",o);o?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current")});if(p=="parcours"&&cur&&$("map")){mapInit($("map"),cur);profInit(cur);if(sel.cl!=null)MAP.climb(sel.cl);nameClimbs(cur)}const H=document.querySelector(".hrs .on");if(H)H.parentNode.scrollLeft=H.offsetLeft-H.parentNode.offsetLeft-70}
+function render(){const p=page();document.body.style.overflow="";document.body.dataset.p=p;MAP=null;$("app").innerHTML=V[p]();typo($("app"));document.querySelectorAll(".tabs button").forEach(b=>{const o=b.dataset.go==p;b.classList.toggle("on",o);o?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current")});if(p=="parcours"&&cur&&$("map")){mapInit($("map"),cur);profInit(cur);if(sel.cl!=null)MAP.climb(sel.cl);nameClimbs(cur)}if(p=="profil")nameStarts();const H=document.querySelector(".hrs .on");if(H)H.parentNode.scrollLeft=H.offsetLeft-H.parentNode.offsetLeft-70}
 const addPlan=x=>{S.plan=x.pdf?pdfPlan(x.start):build(x);S.done={};edit=false;sel.wk=sel.det=sel.t=null;save();render();scrollTo(0,0)};
-const setPlace=p=>{sel.pe=false;S.place=p;sel.rid=null;save();loadW()};
+const setPlace=p=>{sel.pe=sel.far=false;sel.cl=null;S.place=p;sel.rid=null;save();loadW()};
 const manW=()=>S.wman=S.wman||{...wAt(.25,120),g:0,p:0};
 const A={
  dir(){sel.rid=cur.r.id;sel.dir={id:cur.r.id,inv:!cur.r.inv};sel.cl=null;const y=scrollY;render();scrollTo(0,y)},
@@ -522,8 +534,11 @@ const A={
  slot(){if(!pickSlot())toast("Plus de créneau de jour assez long ce jour-là.");sel.rid=null;render()},
  rew:loadW,man(){sel.man=!sel.man;render()},auto(){S.wman=null;sel.man=false;save();render()},
  back(){sel.t=null;sel.all=false;render()},all(){sel.all=true;render()},
- place(){sel.pe=!sel.pe;render();if(sel.pe)$("pq").focus()},
- gps(){if(!navigator.geolocation)return toast("Position indisponible sur ce navigateur.");toast("Recherche de ta position…");navigator.geolocation.getCurrentPosition(p=>setPlace({n:"Ma position",lat:+p.coords.latitude.toFixed(4),lon:+p.coords.longitude.toFixed(4)}),()=>toast("Position refusée ou introuvable. Cherche ta commune à la place."),{timeout:12000,maximumAge:3e5})},
+ place(){sel.pe=!sel.pe;render();if(sel.pe){if(groups().length<2)$("pq").focus();nameStarts()}},
+ far(){sel.far=!sel.far;sel.rid=null;if(cur)sel.rid=cur.r.id;const y=scrollY;render();scrollTo(0,y)},
+ addg(){OP.add("pa");go("profil");setTimeout(()=>$("gf")?.scrollIntoView({block:"center"}),60)},
+ npok(){const p=NP;NP=null;setPlace(p);toast("Départ réglé sur "+p.n+".")},npno(){NP=null;const y=scrollY;render();scrollTo(0,y)},
+ gps(){if(!navigator.geolocation)return toast("Position indisponible sur ce navigateur.");toast("Recherche de ta position…");navigator.geolocation.getCurrentPosition(async p=>{const lat=+p.coords.latitude.toFixed(4),lon=+p.coords.longitude.toFixed(4);let n=null;try{n=await cityAt(lat,lon)}catch(e){}setPlace({n:n||"Ma position",lat,lon})},()=>toast("Position refusée ou introuvable. Cherche ta commune à la place."),{timeout:12000,maximumAge:3e5})},
  gpx(){const[n,x]=gpx(cur);give(n,"application/gpx+xml",x)},ics(){give("plan-velo.ics","text/calendar",ics())},
  delp(){const n=Object.keys(S.done).length;if(!confirm("Supprimer ce plan"+(n?" et ses "+n+" séance"+s_(n)+" cochée"+s_(n):"")+" ? Tes zones et tes parcours sont conservés."))return;S.plan=null;S.done={};edit=false;F=null;sel.wk=sel.det=sel.t=null;sel.all=false;save();render();scrollTo(0,0);if(saveOk)toast("Plan supprimé.")},
  new(){edit=true;F=null;render();scrollTo(0,0)},cancel(){edit=false;render()},
@@ -546,6 +561,7 @@ document.addEventListener("click",e=>{const q=s=>e.target.closest(s);let x;
  if(x=q("[data-tr]")){sel.t=+x.dataset.tr;sel.rid=null;return render()}
  if(x=q("[data-cl]")){const k=+x.dataset.cl,y=scrollY;sel.cl=sel.cl===k&&x.tagName=="BUTTON"?null:k;render();if(x.tagName=="BUTTON")scrollTo(0,y);else document.querySelector(".col.op")?.scrollIntoView({block:"center"});return}
  if(x=q("[data-pick]")){sel.cl=null;sel.tab=0;sel.rid=x.dataset.pick;render();return scrollTo(0,0)}
+ if(x=q("[data-gr]")){const g=groups()[x.dataset.gr];return setPlace({n:g.n||g.L[0].name,lat:g.p[0],lon:g.p[1]})}
  if(x=q("[data-res]")){return setPlace(JSON.parse(x.dataset.res))}
  if(x=q("[data-d]")){manW().deg=x.dataset.d*45;sel.rid=null;return render()}
  if(x=q("[data-wk]")){sel.wk=+x.dataset.wk;sel.det=null;return render()}
@@ -571,8 +587,8 @@ document.addEventListener("change",async e=>{const t=e.target,d=t.dataset;
  if(d.z!=null){const v=Math.round(+t.value)+(d.off?1:0);if(v>60&&v<230)S.prof.z[d.z]=v;return render()}
  if(d.f&&!["c","t"].includes(d.f)){if(d.f=="start"){if(t.value){F.start=addD(t.value,-wd(t.value))}}else F[d.f]=+t.value;return render()}
  if(t.id=="gf"){let ok=0,ko=0;for(const f of t.files){try{const x=new DOMParser().parseFromString(await f.text(),"text/xml"),ns=[...x.getElementsByTagNameNS("*","trkpt")],P=(ns.length?ns:[...x.getElementsByTagNameNS("*","rtept")]).map(p=>[+p.getAttribute("lat"),+p.getAttribute("lon"),+(p.getElementsByTagNameNS("*","ele")[0]?.textContent||0)]);
-   if(P.length<20||P.some(p=>!isFinite(p[0]+p[1]+p[2])))throw 0;const id="c"+Date.now().toString(36)+ok,g=enc(P),name=(x.getElementsByTagNameNS("*","trk")[0]?.getElementsByTagNameNS("*","name")[0]?.textContent.trim()||f.name.replace(/\.gpx$/i,"")).slice(0,60),r=analyze(id,name,g,true);if(r.km<2)throw 0;S.rts.push({id,name,g});ok++}catch(x){ko++}}
-  save();loadRoutes();render();return toast((ok?ok+" parcours ajouté"+s_(ok)+". ":"")+(ko?ko+" fichier"+s_(ko)+" illisible"+s_(ko)+" : il faut un GPX avec un tracé.":""))}
+   if(P.length<20||P.some(p=>!isFinite(p[0]+p[1]+p[2])))throw 0;const id="c"+Date.now().toString(36)+ok,g=enc(P),name=(x.getElementsByTagNameNS("*","trk")[0]?.getElementsByTagNameNS("*","name")[0]?.textContent.trim()||f.name.replace(/\.gpx$/i,"")).slice(0,60),r=analyze(id,name,g,true);if(r.km<2)throw 0;S.rts.push({id,name,g});ok++;var lid=id}catch(x){ko++}}
+  save();loadRoutes();render();return toast((ok?ok+" parcours ajouté"+s_(ok)+". ":"")+(ko?ko+" fichier"+s_(ko)+" illisible"+s_(ko)+" : il faut un GPX avec un tracé.":"")),ok&&afterAdd(lid)}
  if(t.id=="bk"){try{const x=JSON.parse(await t.files[0].text());if(x.velo!=2||!x.prof||!Array.isArray(x.rts))throw 0;delete x.velo;IMP=x;OP.add("sa");const y=scrollY;render();scrollTo(0,y+200)}catch(x){toast("Ce fichier n’est pas une sauvegarde de cette appli.")}}});
 addEventListener("hashchange",()=>{if(/^#p=/.test(location.hash))boot();render();scrollTo(0,0)});
 let rz;addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(()=>MAP&&MAP.fit(),150)});
